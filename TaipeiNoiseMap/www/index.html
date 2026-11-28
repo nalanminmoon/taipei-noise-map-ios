@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>臺北市12行政區噪音管制圖｜即時類區與分貝標準查詢</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 地圖主容器 -->
+  <div id="map"></div>
+
+  <!-- 頂部控制列 -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🔊</div>
+      <div>
+        <h1>臺北市 12 行政區噪音管制圖</h1>
+        <p class="subtitle">以官方圖冊 PNG 圖檔為主（全區圖＋12區 1:10,000 分圖共48頁）・四大稽查中隊分組</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="open-search-btn" class="btn-primary" type="button" title="開啟搜尋地址對話框 (Ctrl+K)">
+        <span>🔍</span>
+        <span>搜尋地址對話框</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+      <button id="open-atlas-btn" class="btn-secondary" type="button" title="瀏覽官方 48 頁 PNG 原圖與各區 1:10,000 街區管制圖">
+        <span>🖼️</span>
+        <span>官方圖冊 (48頁)</span>
+      </button>
+      <button id="open-law-btn" class="btn-secondary" type="button" title="查看超過噪音管制標準適用法條與罰則">
+        <span>⚖️</span>
+        <span>超標法條</span>
+      </button>
+      <button id="open-bg-btn" class="btn-secondary" type="button" title="背景音量修正表與即時試算查詢">
+        <span>📊</span>
+        <span>背景音量修正表</span>
+      </button>
+      <button id="reset-view-btn" class="btn-secondary" type="button" title="重設臺北市全區視野">
+        <span>🗺️</span>
+        <span>全區視野</span>
+      </button>
+      <button id="toggle-legend-btn" class="btn-secondary mobile-only-btn" type="button" title="開啟圖例與圖層控制" aria-expanded="false" aria-controls="legend-panel">
+        <span>🎛️</span>
+        <span>圖例圖層</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 左側圖層控制與圖例面板 -->
+  <aside id="legend-panel" class="legend-panel" aria-label="圖例與圖層控制">
+    <div class="legend-mobile-header">
+      <span>🎛️ 圖例與圖層控制</span>
+      <button id="close-legend-btn" class="icon-btn" type="button" aria-label="關閉圖例與圖層面板">✕</button>
+    </div>
+    <div class="panel-section">
+      <h2>噪音管制區分類圖例（依官方 PDF）</h2>
+      <div class="legend-list">
+        <div class="legend-item" data-class="1">
+          <span class="swatch c1"></span>
+          <div class="legend-text">
+            <div class="legend-title-row">
+              <strong>第一類管制區</strong>
+              <span class="class-count-pill" id="count-class-1">1 區</span>
+            </div>
+            <small>陽明山國家公園、保護區、風景區</small>
+            <div class="district-chips" id="chips-class-1"></div>
+          </div>
+        </div>
+        <div class="legend-item" data-class="2">
+          <span class="swatch c2"></span>
+          <div class="legend-text">
+            <div class="legend-title-row">
+              <strong>第二類管制區</strong>
+              <span class="class-count-pill" id="count-class-2">4 區</span>
+            </div>
+            <small>第1~3種住宅區、文教區、學校、行政區</small>
+            <div class="district-chips" id="chips-class-2"></div>
+          </div>
+        </div>
+        <div class="legend-item" data-class="3">
+          <span class="swatch c3"></span>
+          <div class="legend-text">
+            <div class="legend-title-row">
+              <strong>第三類管制區</strong>
+              <span class="class-count-pill" id="count-class-3">7 區</span>
+            </div>
+            <small>商業區、第4種住宅區、主要道路周界30m</small>
+            <div class="district-chips" id="chips-class-3"></div>
+          </div>
+        </div>
+        <div class="legend-item" data-class="4">
+          <span class="swatch c4"></span>
+          <div class="legend-text">
+            <div class="legend-title-row">
+              <strong>第四類管制區</strong>
+              <span class="class-count-pill" id="count-class-4">0 區（特定用地）</span>
+            </div>
+            <small>工業區、主要幹道、捷運鐵路、機場、河川</small>
+            <div class="district-chips" id="chips-class-4"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h2>環保局稽查中隊分組（紅/藍/白/黃）</h2>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-squads" checked />
+        <span>顯示中隊轄區四色粗框邊界</span>
+      </label>
+      <div id="squad-list" class="squad-list"></div>
+    </div>
+
+    <div class="panel-section">
+      <h2>圖層顯示切換</h2>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-official-png" checked />
+        <span>官方全區管制圖 PNG（主圖層）</span>
+      </label>
+      <div class="opacity-control-row">
+        <label for="official-png-opacity">原圖透明度：</label>
+        <input type="range" id="official-png-opacity" min="25" max="100" value="88" />
+        <span id="official-png-opacity-val">88%</span>
+      </div>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-zones" checked />
+        <span>互動感應分區（懸停／點擊查分貝）</span>
+      </label>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-districts" checked />
+        <span>12 行政區界線與名稱</span>
+      </label>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-roads" />
+        <span>疊加主要幹道紅線（第4類，可選）</span>
+      </label>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggle-hospitals" checked />
+        <span>大型醫療機構（周界50m 降5dB）</span>
+      </label>
+      <div class="basemap-select-wrap">
+        <label for="basemap-select">底圖樣式：</label>
+        <select id="basemap-select" class="basemap-select">
+          <option value="osm" selected>OpenStreetMap 街道詳圖</option>
+          <option value="voyager">CartoDB 清晰道路圖</option>
+          <option value="light">CartoDB 極簡淺色圖</option>
+          <option value="dark">CartoDB 深色對比圖</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="panel-section time-note">
+      <strong>⏱️ 管制時段說明（依環保局標準）</strong>
+      <ul>
+        <li><span>日間</span>：07:00 ～ 19:00</li>
+        <li><span>晚間</span>：19:00 ～ 22:00（一、二類）／ 23:00（三、四類）</li>
+        <li><span>夜間</span>：22:00 或 23:00 ～ 翌日 07:00</li>
+      </ul>
+      <p class="source-note">依據臺北市政府 <strong>114年11月28日府環空字第1143091287號</strong> 公告（114年12月8日實施）彙整；主要道路周界30m內原則為第3類（住宅為第2類）。精確門牌認定以 <a href="https://noisemap.gov.taipei/" target="_blank" rel="noopener">noisemap.gov.taipei</a> 為準。</p>
+    </div>
+  </aside>
+
+  <!-- 右側精選 / 鎖定資訊面板（點擊行政區或搜尋地址後顯示） -->
+  <aside id="inspector-panel" class="inspector-panel hidden" aria-live="polite">
+    <div class="inspector-header">
+      <span id="inspector-title">區域詳情</span>
+      <button id="close-inspector-btn" class="icon-btn" type="button" aria-label="關閉詳情面板">✕</button>
+    </div>
+    <div id="inspector-body" class="inspector-body"></div>
+  </aside>
+
+  <!-- 滑鼠指向即刻顯示之浮動資訊卡 -->
+  <div id="hover-tooltip" class="hover-tooltip hidden" role="tooltip"></div>
+
+  <!-- 超過噪音管制標準適用法條對話框 -->
+  <div id="law-dialog-backdrop" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="law-dialog-title">
+    <div class="search-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-wrap">
+          <span class="dialog-icon">⚖️</span>
+          <div>
+            <h2 id="law-dialog-title">超過管制標準適用《噪音管制法》法條與罰則</h2>
+            <p>依《噪音管制法》第 9 條、第 24 條及第 8 條／第 23 條整理</p>
+          </div>
+        </div>
+        <button id="close-law-btn" class="icon-btn" type="button" aria-label="關閉法條對話框">✕</button>
+      </div>
+      <div id="law-dialog-body"></div>
+    </div>
+  </div>
+
+  <!-- 背景音量修正表查詢對話框 -->
+  <div id="bg-dialog-backdrop" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bg-dialog-title">
+    <div class="search-dialog bg-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-wrap">
+          <span class="dialog-icon">📊</span>
+          <div>
+            <h2 id="bg-dialog-title">背景音量修正表查詢（《噪音管制標準》第 3 條附表）</h2>
+            <p>輸入整體音量 L1 與背景音量 L2，即刻試算修正值 ΔL 與音源實測值 L = L1 - ΔL</p>
+          </div>
+        </div>
+        <button id="close-bg-btn" class="icon-btn" type="button" aria-label="關閉背景音量修正表">✕</button>
+      </div>
+
+      <div class="bg-calc-box">
+        <div class="bg-input-group">
+          <label for="bg-l1-input">整體音量 L1（dB）</label>
+          <input type="number" id="bg-l1-input" step="0.1" placeholder="例如：62.5" />
+        </div>
+        <div class="bg-input-group">
+          <label for="bg-l2-input">背景音量 L2（dB）</label>
+          <input type="number" id="bg-l2-input" step="0.1" placeholder="例如：57.2" />
+        </div>
+      </div>
+
+      <div id="bg-calc-result" class="bg-calc-result">
+        請輸入 L1 與 L2，或直接查閱下方《噪音管制標準》附表（L1 - L2 介於 3.0 ～ 10.0 dB）。
+      </div>
+
+      <div id="bg-table-container" class="bg-table-container"></div>
+    </div>
+  </div>
+
+  <!-- 搜尋地址對話框 (Modal Dialog) -->
+  <div id="search-dialog-backdrop" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="search-dialog-title">
+    <div class="search-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-wrap">
+          <span class="dialog-icon">📍</span>
+          <div>
+            <h2 id="search-dialog-title">搜尋臺北市地址／地標</h2>
+            <p>輸入門牌地址、路段或地標名稱，即刻定位並查詢噪音管制類區與分貝標準</p>
+          </div>
+        </div>
+        <button id="close-search-btn" class="icon-btn" type="button" aria-label="關閉搜尋對話框">✕</button>
+      </div>
+
+      <form id="address-search-form" class="search-form">
+        <div class="search-input-wrap">
+          <input
+            type="text"
+            id="address-input"
+            placeholder="例如：臺北市信義區市府路1號、大安區羅斯福路四段、陽明山..."
+            autocomplete="off"
+          />
+          <button type="submit" id="search-submit-btn" class="btn-primary">查詢定位</button>
+        </div>
+      </form>
+
+      <div id="search-status" class="search-status hidden"></div>
+
+      <div class="quick-picks">
+        <div class="quick-picks-title">常用範例地址與地標（點擊立即查詢）：</div>
+        <div id="quick-picks-grid" class="quick-picks-grid"></div>
+      </div>
+
+      <div id="search-results-box" class="search-results-box hidden">
+        <div class="quick-picks-title">搜尋結果：</div>
+        <div id="search-results-list" class="search-results-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 官方 48 頁 PNG 圖冊瀏覽器 (1:10,000 分區圖與公告原圖) -->
+  <div id="atlas-dialog-backdrop" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="atlas-dialog-title">
+    <div class="atlas-dialog">
+      <div class="atlas-header">
+        <div class="dialog-title-wrap">
+          <span class="dialog-icon">🖼️</span>
+          <div>
+            <h2 id="atlas-dialog-title">臺北市官方噪音管制區圖冊（PNG 原圖瀏覽）</h2>
+            <p id="atlas-page-subtitle">taipei_noise_control_map_pngs 共 48 頁｜支援滑鼠滾輪縮放、拖曳平移與左右鍵換頁</p>
+          </div>
+        </div>
+        <div class="atlas-toolbar">
+          <button id="atlas-prev-btn" class="btn-secondary" type="button" title="上一頁 (←)">◀ 上一頁</button>
+          <span id="atlas-page-badge" class="atlas-page-badge">18 / 48</span>
+          <button id="atlas-next-btn" class="btn-secondary" type="button" title="下一頁 (→)">下一頁 ▶</button>
+          <div class="atlas-zoom-group">
+            <button id="atlas-zoom-out-btn" class="btn-secondary" type="button" title="縮小">－</button>
+            <span id="atlas-zoom-label" class="atlas-zoom-label">100%</span>
+            <button id="atlas-zoom-in-btn" class="btn-secondary" type="button" title="放大">＋</button>
+            <button id="atlas-zoom-reset-btn" class="btn-secondary" type="button" title="重設縮放">適合視窗</button>
+          </div>
+          <button id="close-atlas-btn" class="icon-btn" type="button" aria-label="關閉官方圖冊">✕</button>
+        </div>
+      </div>
+      <div class="atlas-body">
+        <aside id="atlas-sidebar" class="atlas-sidebar"></aside>
+        <div id="atlas-viewport" class="atlas-viewport">
+          <img id="atlas-image" src="" alt="臺北市官方噪音管制圖" draggable="false" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="noise_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
